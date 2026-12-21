@@ -14,7 +14,8 @@
   --star: #e0a100;
   --danger: #d93838;
   --shadow: 0 1px 2px rgba(20, 24, 31, 0.06);
-  --font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Malgun Gothic", sans-serif;
+  /* 글꼴: 고운돋움. 인터넷이 없어서 못 불러오면 아이폰 기본 글꼴로 보인다 */
+  --font: "Gowun Dodum", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
   --radius: 14px;
   color-scheme: light;
 }

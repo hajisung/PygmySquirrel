@@ -10,7 +10,7 @@
      #/import      한꺼번에 넣기 (Claude가 정리한 글 붙여 넣기)
    ========================================================= */
 (function () {
-  const APP_VERSION = "1.2.0";
+  const APP_VERSION = "1.2.1";
   const $ = (id) => document.getElementById(id);
   const app = $("app"), sheet = $("sheet"), sheetForm = $("sheetForm");
 
