@@ -246,6 +246,21 @@ button { cursor: pointer; }
 .primary-btn { border: 0; background: var(--accent); color: #fff; border-radius: 12px; padding: 14px; font-size: 17px; font-weight: 700; width: 100%; }
 .primary-btn:disabled { opacity: 0.4; }
 .text-btn { border: 0; background: none; color: var(--accent); font-size: 15px; padding: 6px; align-self: center; text-align: center; }
+.ai-card {
+  background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
+  border: 1.5px solid var(--accent-soft); padding: 16px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start;
+}
+.ai-card h2 { margin: 0; font-size: 18px; }
+.ai-card p { margin: 0; color: var(--muted); font-size: 14px; }
+.ai-card .primary-btn { text-align: center; cursor: pointer; }
+.ai-card .primary-btn.busy { opacity: 0.5; pointer-events: none; }
+.ai-status { color: var(--accent) !important; font-weight: 600; }
+.ai-status.err { color: var(--danger) !important; }
+a.pill { text-decoration: none; display: inline-block; }
+.key-cell input {
+  flex: 1; min-width: 0; border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+  border-radius: 10px; padding: 9px 10px; font-size: 16px;
+}
 .notice {
   background: var(--accent-soft); color: var(--ink); border-radius: var(--radius);
   padding: 14px 16px; font-size: 15px; line-height: 1.6; overflow-wrap: anywhere;

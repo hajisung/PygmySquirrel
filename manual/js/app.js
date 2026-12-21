@@ -10,7 +10,7 @@
      #/import      한꺼번에 넣기 (Claude가 정리한 글 붙여 넣기)
    ========================================================= */
 (function () {
-  const APP_VERSION = "1.2.2";
+  const APP_VERSION = "1.3.0";
   const $ = (id) => document.getElementById(id);
   const app = $("app"), sheet = $("sheet"), sheetForm = $("sheetForm");
 
@@ -209,6 +209,14 @@
       '</div>' +
       '<input type="file" id="importFile" accept=".json,application/json" hidden>' +
       '<p class="note">팁은 이 휴대폰 브라우저 안에만 저장돼요. 가끔 백업 파일을 저장해 두면 휴대폰을 바꿔도 그대로 옮길 수 있어요.</p></section>' +
+      '<section><p class="section-label">AI 정리 (Claude API)</p><div class="group">' +
+        '<div class="cell"><span class="grow">상태</span><span class="badge">' + (AI.hasKey() ? "✅ 켜짐" : "꺼짐") + '</span></div>' +
+        '<div class="cell key-cell"><input type="password" id="apiKey" autocomplete="off" placeholder="' + (AI.hasKey() ? "새 키로 바꾸려면 여기에 붙여 넣기" : "sk-ant- 로 시작하는 API 키") + '">' +
+          '<button class="pill" id="saveKey">저장</button></div>' +
+        (AI.hasKey() ? '<button class="cell danger" id="delKey"><span class="grow">API 키 지우기</span></button>' : "") +
+      '</div>' +
+      '<p class="note">키는 <b>이 기기에만</b> 저장되고 GitHub나 다른 곳에는 올라가지 않아요. 키는 다른 사람에게 보여 주지 마세요.<br>' +
+      'API 키는 Claude Console(platform.claude.com)에서 만들고, 쓴 만큼 돈이 나가요. 시험지 PDF 하나(8~12쪽) 정리에 보통 200~500원쯤이에요.</p></section>' +
       (exN ? '<section><p class="section-label">예시</p><div class="group">' +
         '<button class="cell danger" id="clearEx"><span class="grow">예시 팁 ' + exN + '개 지우기</span></button></div></section>' : "") +
       '<section><p class="section-label">앱 정보</p><div class="group">' +
@@ -241,6 +249,13 @@
       };
       r.readAsText(f);
     };
+    $("saveKey").onclick = () => {
+      const k = $("apiKey").value.trim();
+      if (!/^sk-ant-/.test(k)) { toast("API 키는 sk-ant- 로 시작해요. 다시 확인해 주세요"); return; }
+      if (AI.setKey(k)) { toast("API 키를 저장했어요. 이제 AI 정리를 쓸 수 있어요"); settingsView(); }
+      else toast("이 브라우저에서는 저장이 안 돼요. 개인정보 보호 모드를 꺼 주세요");
+    };
+    if ($("delKey")) armDelete($("delKey"), "한 번 더 누르면 지워져요", () => { AI.clearKey(); toast("API 키를 지웠어요"); settingsView(); });
     if (exN) armDelete($("clearEx"), "한 번 더 누르면 지워져요", () => { Store.clearExamples(); toast("예시 팁을 지웠어요"); settingsView(); });
   }
 
@@ -442,9 +457,21 @@
     setFab(null);
     if (importItems) return importPreview();
     const prompt = buildPrompt();
+    const aiOn = AI.hasKey();
     app.innerHTML =
       '<h1 class="large-title">한꺼번에 넣기</h1>' +
-      '<p class="subtitle">사진이나 파일 속 꿀팁을 Claude가 정리해 주면, 붙여 넣기만 하면 알아서 나눠 넣어요</p>' +
+      '<p class="subtitle">사진이나 시험지 PDF 속 꿀팁을 정리해서 알맞은 과목에 나눠 넣어요</p>' +
+      '<section class="ai-card">' +
+        '<h2>✨ AI로 바로 정리</h2>' +
+        (aiOn
+          ? '<p>사진이나 PDF를 고르면 Claude가 꿀팁을 정리해요. 한 과목씩 올리는 게 좋아요.</p>' +
+            '<label class="primary-btn" for="aiFiles" id="aiPick">사진 · PDF 고르기</label>' +
+            '<input type="file" id="aiFiles" accept="image/*,application/pdf" multiple hidden>' +
+            '<p class="ai-status" id="aiStatus" hidden></p>'
+          : '<p>설정에서 API 키를 넣으면, 여기서 사진이나 PDF를 고르기만 해도 바로 정리돼요. (유료)</p>' +
+            '<a class="pill" href="#/settings">API 키 넣으러 가기</a>') +
+      '</section>' +
+      '<p class="section-label" style="margin-top:4px">' + (aiOn ? "또는 " : "") + 'Claude 앱으로 정리하기 (무료)</p>' +
       '<ol class="steps">' +
         '<li><b>부탁 문장 복사하기</b>' +
           '<button type="button" class="pill" id="copyPrompt">부탁 문장 복사</button>' +
@@ -471,6 +498,7 @@
       const f = e.target.files[0]; if (!f) return;
       e.target.value = "";
       const isText = /\.(txt|md)$/i.test(f.name) || f.type === "text/plain" || f.type === "text/markdown";
+      if (!isText && AI.hasKey()) { runAI([f]); return; }
       if (!isText) {
         // PDF·사진은 앱이 직접 읽을 수 없어서 Claude 앱으로 보내도록 안내
         const kind = /pdf/i.test(f.type) || /\.pdf$/i.test(f.name) ? "PDF" : "사진";
@@ -488,14 +516,48 @@
       r.onload = () => { importDraft = String(r.result); $("pasteBox").value = importDraft; toast("파일을 불러왔어요"); };
       r.readAsText(f);
     };
-    $("parseBtn").onclick = () => {
-      importDraft = $("pasteBox").value;
-      const items = Classifier.parse(importDraft);
-      if (!items.length) { toast("넣을 팁을 찾지 못했어요. Claude 답을 그대로 붙여 넣어 주세요"); return; }
+    const toPreview = (text) => {
+      const items = Classifier.parse(text);
+      if (!items.length) return false;
       const subs = Store.subjects();
       importItems = items.map(it => Object.assign({}, it, { place: Classifier.place(it, subs) }));
       importView();
       window.scrollTo(0, 0);
+      return true;
+    };
+    $("parseBtn").onclick = () => {
+      importDraft = $("pasteBox").value;
+      if (!toPreview(importDraft)) toast("넣을 팁을 찾지 못했어요. Claude 답을 그대로 붙여 넣어 주세요");
+    };
+
+    // ---------- AI로 바로 정리 ----------
+    let busy = false;
+    function runAI(files) {
+      if (busy || !files.length) return;
+      busy = true;
+      const status = $("aiStatus"), pick = $("aiPick");
+      const show = (msg, err) => { if (!status) return; status.hidden = false; status.textContent = msg; status.classList.toggle("err", !!err); };
+      if (pick) pick.classList.add("busy");
+      if (status) status.scrollIntoView({ behavior: "smooth", block: "center" });
+      show("준비 중…");
+      AI.organize(files, buildPrompt(), (m) => show(m))
+        .then(({ text, cutOff }) => {
+          importDraft = text;
+          if (!toPreview(text)) {
+            // 모양이 맞지 않으면 붙여 넣을 곳에 넣어 두고 직접 고칠 수 있게
+            $("pasteBox").value = text;
+            show("정리는 됐는데 팁 모양을 찾지 못했어요. 아래 붙여 넣을 곳에 넣어 두었어요.", true);
+            return;
+          }
+          toast(cutOff ? "글이 길어서 끝부분이 잘렸어요. 파일을 나눠서 올려 보세요" : "정리했어요! 확인하고 넣어 주세요");
+        })
+        .catch((err) => show(err.message, true))
+        .finally(() => { busy = false; if (pick) pick.classList.remove("busy"); });
+    }
+    if ($("aiFiles")) $("aiFiles").onchange = (e) => {
+      const files = Array.from(e.target.files || []);
+      e.target.value = "";
+      runAI(files);
     };
   }
 
