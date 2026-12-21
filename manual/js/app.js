@@ -10,7 +10,7 @@
      #/import      한꺼번에 넣기 (Claude가 정리한 글 붙여 넣기)
    ========================================================= */
 (function () {
-  const APP_VERSION = "1.2.1";
+  const APP_VERSION = "1.2.2";
   const $ = (id) => document.getElementById(id);
   const app = $("app"), sheet = $("sheet"), sheetForm = $("sheetForm");
 
@@ -421,6 +421,7 @@
     lines.push(
       "- 칸은 이 중에서 하나: " + Store.DEFAULT_SECTIONS.join(", "),
       "- 제목은 한 줄로 짧게, 내용은 고등학생이 이해하기 쉬운 말로 2~4줄로 써 줘.",
+      "- 시험지라면 문제를 그대로 옮기지 말고, 이 시험에서 배울 수 있는 것(자주 나온 개념, 헷갈리기 쉬운 부분, 다음 시험 대비 방법)을 꿀팁으로 뽑아 줘.",
       "- 사진이나 파일에 있는 내용만 쓰고, 없는 내용은 지어내지 마.",
       "- 앞뒤 인사나 설명 없이 팁만 써 줘.",
       "",
@@ -453,8 +454,9 @@
       '</ol>' +
       '<div class="field"><label for="pasteBox">붙여 넣을 곳</label>' +
         '<textarea id="pasteBox" class="paste" placeholder="여기에 붙여 넣기&#10;&#10;과목: 국어&#10;파트: 모의고사&#10;칸: 공부법&#10;제목: …&#10;내용: …&#10;---">' + esc(importDraft) + '</textarea></div>' +
-      '<label class="text-btn" for="txtFile">또는 글 파일(.txt) 불러오기</label>' +
-      '<input type="file" id="txtFile" accept=".txt,.md,text/plain" hidden>' +
+      '<label class="text-btn" for="txtFile">또는 파일 불러오기</label>' +
+      '<input type="file" id="txtFile" accept=".txt,.md,text/plain,application/pdf,image/*" hidden>' +
+      '<div class="notice" id="fileNotice" hidden></div>' +
       '<button type="button" class="primary-btn" id="parseBtn">정리해 보기</button>' +
       '<p class="note">모양 없이 쓴 메모를 붙여 넣어도 돼요. 빈 줄로 나뉜 덩어리마다 팁 하나로 만들고, 과목은 단어를 보고 자동으로 골라요.</p>';
 
@@ -467,6 +469,21 @@
     $("pasteBox").addEventListener("input", () => { importDraft = $("pasteBox").value; });
     $("txtFile").onchange = (e) => {
       const f = e.target.files[0]; if (!f) return;
+      e.target.value = "";
+      const isText = /\.(txt|md)$/i.test(f.name) || f.type === "text/plain" || f.type === "text/markdown";
+      if (!isText) {
+        // PDF·사진은 앱이 직접 읽을 수 없어서 Claude 앱으로 보내도록 안내
+        const kind = /pdf/i.test(f.type) || /\.pdf$/i.test(f.name) ? "PDF" : "사진";
+        $("fileNotice").innerHTML =
+          '<b>' + esc(f.name) + '</b> 은(는) ' + kind + ' 파일이라 공부 매뉴얼이 직접 읽을 수 없어요. 이렇게 해 주세요.' +
+          '<ol><li>위의 <b>부탁 문장 복사</b>를 누른다.</li>' +
+          '<li><b>Claude 앱</b>을 열고 + 버튼으로 이 ' + kind + '을(를) 올린 뒤, 부탁 문장을 붙여 넣어 보낸다.</li>' +
+          '<li>Claude 답을 복사해서 이 화면의 <b>붙여 넣을 곳</b>에 붙여 넣는다.</li></ol>';
+        $("fileNotice").hidden = false;
+        $("fileNotice").scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
+      $("fileNotice").hidden = true;
       const r = new FileReader();
       r.onload = () => { importDraft = String(r.result); $("pasteBox").value = importDraft; toast("파일을 불러왔어요"); };
       r.readAsText(f);
