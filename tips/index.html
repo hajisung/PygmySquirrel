@@ -1,0 +1,332 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>나의 공부 팁 노트</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
+<style>
+/* 레이아웃: 휴대폰 세로 한 줄 — 오늘의 팁 → 팁 쌓기 → 찾기 → 쌓인 팁 카드 */
+:root {
+  --bg: #eef1f6;          /* 연한 공책 파랑 */
+  --paper: #ffffff;
+  --ink: #1f2a44;         /* 남색 볼펜 */
+  --muted: #64708a;
+  --line: #d6dce8;
+  --mark: #fff27a;        /* 형광펜 노랑 */
+  --accent: #3552c9;      /* 파란 펜 */
+  --accent-soft: #e2e8fb;
+  --danger: #c23b3b;
+  --font-display: "Jua", "Gowun Dodum", sans-serif;
+  --font-body: "Gowun Dodum", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121624; --paper: #1b2133; --ink: #e4e8f4; --muted: #9aa4bd; --line: #2d3550;
+    --mark: #6b6320; --accent: #8fa6ff; --accent-soft: #263055; --danger: #ff8a8a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121624; --paper: #1b2133; --ink: #e4e8f4; --muted: #9aa4bd; --line: #2d3550;
+  --mark: #6b6320; --accent: #8fa6ff; --accent-soft: #263055; --danger: #ff8a8a;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.6; }
+.wrap {
+  max-width: 480px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 48px;
+  display: flex; flex-direction: column; gap: 22px;
+}
+header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+h1 { font-family: var(--font-display); font-weight: 400; font-size: 30px; margin: 0; }
+h1 span { background: linear-gradient(transparent 55%, var(--mark) 55%); padding: 0 2px; }
+.count { color: var(--muted); font-size: 14px; white-space: nowrap; }
+h2 { font-family: var(--font-display); font-weight: 400; font-size: 18px; margin: 0 0 10px; }
+
+/* 오늘의 팁 */
+.today {
+  background: var(--ink); color: var(--bg); border-radius: 18px; padding: 18px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.today .label { font-size: 12px; letter-spacing: 0.08em; opacity: .75; }
+.today .text { font-family: var(--font-display); font-size: 20px; line-height: 1.45; margin: 0; text-wrap: balance; }
+.today .meta { font-size: 13px; opacity: .75; }
+.today button {
+  align-self: flex-start; border: 1px solid currentColor; background: transparent; color: inherit;
+  border-radius: 999px; padding: 5px 14px; font: inherit; font-size: 13px; cursor: pointer;
+}
+
+/* 팁 쌓기 */
+.add { background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+textarea, input[type="text"], input[type="search"] {
+  width: 100%; border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+  border-radius: 10px; padding: 10px 12px; font: inherit;
+}
+textarea { min-height: 84px; resize: vertical; }
+.field-label { font-size: 13px; color: var(--muted); margin-bottom: 6px; display: block; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  border: 1px solid var(--line); background: var(--paper); color: var(--ink); font: inherit; font-size: 14px;
+  padding: 5px 12px; border-radius: 999px; cursor: pointer;
+}
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--paper); }
+.chip.new { border-style: dashed; color: var(--muted); }
+.row { display: flex; gap: 8px; }
+.row input { flex: 1; min-width: 0; }
+.primary {
+  border: 0; background: var(--accent); color: var(--paper); border-radius: 12px; padding: 12px;
+  font-family: var(--font-display); font-size: 17px; cursor: pointer;
+}
+.small { border: 0; background: var(--accent-soft); color: var(--accent); border-radius: 10px; padding: 0 14px; font: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* 팁 목록 */
+.filters { display: flex; flex-direction: column; gap: 10px; }
+.list { display: flex; flex-direction: column; gap: 10px; }
+.tip { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 14px 14px 10px; display: flex; flex-direction: column; gap: 6px; }
+.tip-top { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.cat { color: var(--accent); font-weight: 700; }
+.ex { font-size: 11px; background: var(--mark); color: var(--ink); padding: 0 6px; border-radius: 4px; }
+.tip-text { margin: 0; font-size: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tip-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); }
+.actions { display: flex; gap: 4px; }
+.icon {
+  border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px;
+  padding: 4px 8px; border-radius: 8px; cursor: pointer;
+}
+.icon.star[aria-pressed="true"] { color: #d99a00; }
+.icon.del.confirm { background: var(--danger); color: var(--paper); }
+.empty { color: var(--muted); text-align: center; padding: 24px 8px; margin: 0; }
+.note { color: var(--muted); font-size: 12px; text-align: center; margin: 0; }
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 12px; font-size: 14px;
+  max-width: calc(100% - 32px);
+}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1><span>나의 공부 팁 노트</span></h1>
+    <span class="count" id="count"></span>
+  </header>
+
+  <section class="today" id="today" aria-live="polite">
+    <span class="label">오늘의 팁</span>
+    <p class="text" id="todayText"></p>
+    <span class="meta" id="todayMeta"></span>
+    <button id="nextTip">다른 팁 보기</button>
+  </section>
+
+  <section>
+    <h2>새 팁 쌓기</h2>
+    <form class="add" id="addForm">
+      <div>
+        <label class="field-label" for="tipText">어떤 팁인가요?</label>
+        <textarea id="tipText" placeholder="예: 모르는 개념은 친구한테 설명해 보면 내가 어디를 모르는지 알 수 있다" maxlength="300"></textarea>
+      </div>
+      <div>
+        <span class="field-label">종류</span>
+        <div class="chips" id="catPick"></div>
+        <div class="row" id="newCatRow" hidden style="margin-top:8px">
+          <input type="text" id="newCat" placeholder="새 종류 이름" maxlength="8">
+          <button type="button" class="small" id="newCatBtn">추가</button>
+        </div>
+      </div>
+      <div>
+        <label class="field-label" for="tipFrom">어디서 알게 됐나요? (안 써도 돼요)</label>
+        <input type="text" id="tipFrom" placeholder="예: 담임 선생님, 공부 유튜브, 내가 해 보니" maxlength="30">
+      </div>
+      <button type="submit" class="primary">팁 쌓기</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>쌓인 팁</h2>
+    <div class="filters">
+      <input type="search" id="search" placeholder="팁 검색 (예: 암기, 시험)">
+      <div class="chips" id="catFilter"></div>
+    </div>
+  </section>
+  <div class="list" id="list"></div>
+  <p class="note">팁은 이 휴대폰 브라우저 안에 저장돼요. 다른 기기에서는 보이지 않아요.</p>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function () {
+  const KEY = "study-tips-v1";
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- 저장 ----------
+  function load() {
+    try { const raw = localStorage.getItem(KEY); if (raw) return JSON.parse(raw); } catch (e) {}
+    return null;
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} }
+
+  // 처음 열면 보여 줄 예시 팁 (예시 표시가 붙고, 지울 수 있음)
+  function starter() {
+    const day = 86400000, now = Date.now();
+    const ex = [
+      ["암기", "외운 걸 바로 다시 보지 말고, 1일·3일·7일 뒤에 다시 꺼내 보면 오래 기억난다.", "생명과학 선생님"],
+      ["공부법", "모르는 개념은 친구한테 설명하듯 말해 보면 내가 어디를 모르는지 바로 보인다.", "내가 해 보니"],
+      ["집중", "공부할 때 휴대폰은 다른 방에 두기. 책상 위에만 있어도 집중력이 떨어진다.", "공부 유튜브"],
+      ["시험", "시험 전날엔 새로운 걸 보지 말고 틀린 문제만 다시 풀기.", "담임 선생님"],
+      ["생활", "잠을 줄이면 외운 게 머리에 저장이 안 된다. 시험 기간에도 6시간 이상 자기.", "과학 기사"]
+    ];
+    return ex.map((t, i) => ({ id: "ex" + i, cat: t[0], text: t[1], from: t[2], star: i === 0, ex: true, at: now - (ex.length - i) * day }));
+  }
+
+  const data = load() || {
+    cats: ["공부법", "암기", "집중", "시험", "생활"],
+    tips: starter()
+  };
+
+  let pickCat = data.cats[0];
+  let filterCat = "전체";
+  let todayIdx = -1;
+
+  // ---------- 오늘의 팁 ----------
+  function showToday(next) {
+    const t = data.tips;
+    if (!t.length) {
+      $("todayText").textContent = "아직 쌓인 팁이 없어요. 첫 팁을 적어 보세요!";
+      $("todayMeta").textContent = ""; $("nextTip").hidden = true; return;
+    }
+    $("nextTip").hidden = t.length < 2;
+    if (next || todayIdx < 0 || todayIdx >= t.length) {
+      // 즐겨찾기한 팁이 조금 더 자주 나오게
+      const pool = [];
+      t.forEach((x, i) => { pool.push(i); if (x.star) pool.push(i, i); });
+      let pick = todayIdx;
+      for (let n = 0; n < 10 && (pick === todayIdx); n++) pick = pool[Math.floor(Math.random() * pool.length)];
+      todayIdx = pick;
+    }
+    const tip = t[todayIdx];
+    $("todayText").textContent = tip.text;
+    $("todayMeta").textContent = tip.cat + (tip.from ? " · " + tip.from : "");
+  }
+  $("nextTip").onclick = () => showToday(true);
+
+  // ---------- 종류 고르기 ----------
+  function renderCatPick() {
+    const box = $("catPick"); box.innerHTML = "";
+    data.cats.forEach(c => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "chip"; b.textContent = c;
+      b.setAttribute("aria-pressed", c === pickCat);
+      b.onclick = () => { pickCat = c; renderCatPick(); };
+      box.appendChild(b);
+    });
+    const plus = document.createElement("button");
+    plus.type = "button"; plus.className = "chip new"; plus.textContent = "+ 새 종류";
+    plus.onclick = () => { $("newCatRow").hidden = false; $("newCat").focus(); };
+    box.appendChild(plus);
+  }
+  $("newCatBtn").onclick = function () {
+    const name = $("newCat").value.trim();
+    if (!name) return;
+    if (data.cats.indexOf(name) === -1) data.cats.push(name);
+    pickCat = name; $("newCat").value = ""; $("newCatRow").hidden = true;
+    save(); renderCatPick(); renderFilter();
+  };
+
+  // ---------- 팁 쌓기 ----------
+  $("addForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    const text = $("tipText").value.trim();
+    if (!text) { toast("팁 내용을 먼저 적어 주세요."); $("tipText").focus(); return; }
+    data.tips.unshift({ id: "t" + Date.now(), cat: pickCat, text: text, from: $("tipFrom").value.trim(), star: false, ex: false, at: Date.now() });
+    $("tipText").value = ""; $("tipFrom").value = "";
+    save();
+    todayIdx = 0;
+    filterCat = "전체"; $("search").value = "";
+    renderAll();
+    toast("팁을 쌓았어요! 지금까지 " + data.tips.length + "개");
+  });
+
+  // ---------- 찾기 ----------
+  function renderFilter() {
+    const box = $("catFilter"); box.innerHTML = "";
+    ["전체", "⭐ 즐겨찾기"].concat(data.cats).forEach(c => {
+      const b = document.createElement("button");
+      b.className = "chip"; b.textContent = c;
+      b.setAttribute("aria-pressed", c === filterCat);
+      b.onclick = () => { filterCat = c; renderFilter(); renderList(); };
+      box.appendChild(b);
+    });
+  }
+  $("search").addEventListener("input", renderList);
+
+  // ---------- 목록 ----------
+  function fmtDate(ms) { const d = new Date(ms); return (d.getMonth() + 1) + "월 " + d.getDate() + "일"; }
+
+  function renderList() {
+    const q = $("search").value.trim().toLowerCase();
+    const list = $("list"); list.innerHTML = "";
+    const shown = data.tips.filter(t => {
+      if (filterCat === "⭐ 즐겨찾기" && !t.star) return false;
+      if (filterCat !== "전체" && filterCat !== "⭐ 즐겨찾기" && t.cat !== filterCat) return false;
+      if (q && (t.text + " " + t.cat + " " + (t.from || "")).toLowerCase().indexOf(q) === -1) return false;
+      return true;
+    });
+    if (!shown.length) {
+      const p = document.createElement("p"); p.className = "empty";
+      p.textContent = data.tips.length ? "조건에 맞는 팁이 없어요." : "아직 쌓인 팁이 없어요. 위에서 첫 팁을 적어 보세요.";
+      list.appendChild(p); return;
+    }
+    shown.forEach(t => {
+      const card = document.createElement("article"); card.className = "tip";
+      card.innerHTML =
+        '<div class="tip-top"><span class="cat"></span><span class="ex" hidden>예시</span></div>' +
+        '<p class="tip-text"></p>' +
+        '<div class="tip-bottom"><span class="info"></span><div class="actions">' +
+        '<button class="icon star"></button><button class="icon del">삭제</button></div></div>';
+      card.querySelector(".cat").textContent = t.cat;
+      card.querySelector(".ex").hidden = !t.ex;
+      card.querySelector(".tip-text").textContent = t.text;
+      card.querySelector(".info").textContent = fmtDate(t.at) + (t.from ? " · " + t.from : "");
+
+      const star = card.querySelector(".star");
+      star.textContent = t.star ? "★ 즐겨찾기" : "☆ 즐겨찾기";
+      star.setAttribute("aria-pressed", !!t.star);
+      star.onclick = () => { t.star = !t.star; save(); renderList(); };
+
+      // 삭제는 두 번 눌러야 지워짐
+      const del = card.querySelector(".del");
+      let armed = null;
+      del.onclick = () => {
+        if (!armed) {
+          del.textContent = "정말 지울까요?"; del.classList.add("confirm");
+          armed = setTimeout(() => { armed = null; del.textContent = "삭제"; del.classList.remove("confirm"); }, 3000);
+          return;
+        }
+        clearTimeout(armed);
+        data.tips = data.tips.filter(x => x.id !== t.id);
+        save(); todayIdx = -1; renderAll(); toast("팁을 지웠어요.");
+      };
+      list.appendChild(card);
+    });
+  }
+
+  function renderAll() {
+    $("count").textContent = "팁 " + data.tips.length + "개 쌓임";
+    renderCatPick(); renderFilter(); renderList(); showToday(false);
+  }
+
+  let tt = null;
+  function toast(msg) {
+    const t = $("toast"); t.textContent = msg; t.hidden = false;
+    clearTimeout(tt); tt = setTimeout(() => t.hidden = true, 2500);
+  }
+
+  renderAll();
+})();
+</script>
