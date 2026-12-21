@@ -9,7 +9,7 @@
      #/settings    설정 · 백업
    ========================================================= */
 (function () {
-  const APP_VERSION = "1.0.0";
+  const APP_VERSION = "1.1.0";
   const $ = (id) => document.getElementById(id);
   const app = $("app"), sheet = $("sheet"), sheetForm = $("sheetForm");
 
@@ -19,8 +19,10 @@
   }
   function fmtDate(ms) { const d = new Date(ms); return d.getFullYear() + "." + (d.getMonth() + 1) + "." + d.getDate(); }
 
-  // 과목마다 마지막으로 보던 칸 기억
+  // 과목마다 마지막으로 보던 파트(내신/모의고사)와 칸 기억
+  const lastPart = {};
   const lastSection = {};
+  const secKey = (sid, part) => sid + "|" + (part || "");
 
   // ---------- 위쪽 막대 / + 버튼 ----------
   function setTop(title, back, action) {
@@ -38,9 +40,11 @@
   function tipCard(t, showSubject) {
     const s = Store.subject(t.subjectId);
     const preview = t.body.split("\n").join(" ");
+    const part = Store.partOf(t);
     return '<a class="tip-card" href="#/t/' + esc(t.id) + '">' +
       '<div class="row">' +
         (showSubject && s ? '<span>' + esc(s.name) + '</span><span>·</span>' : "") +
+        (part && showSubject ? '<span class="part-tag">' + esc(part) + '</span>' : "") +
         '<span class="sec">' + esc(t.section) + '</span>' +
         (t.star ? '<span class="star">★</span>' : "") +
         (t.example ? '<span class="ex-tag">예시</span>' : "") +
@@ -67,10 +71,12 @@
       '</div>' +
       '<section><p class="section-label">과목</p><div class="subject-grid">' +
         subs.map(s => {
-          const n = Store.tipsOf(s.id).length;
+          const meta = s.parts && s.parts.length
+            ? s.parts.map(p => p + " " + Store.tipsOf(s.id, p).length).join(" · ")
+            : "팁 " + Store.tipsOf(s.id).length + "개";
           return '<a class="subject-card" style="--c:' + esc(s.color) + '" href="#/s/' + esc(s.id) + '">' +
             '<span class="name">' + esc(s.name) + '</span>' +
-            '<span class="meta">팁 ' + n + '개</span></a>';
+            '<span class="meta">' + esc(meta) + '</span></a>';
         }).join("") +
         '<button class="subject-card add" id="addSubject">+ 과목 추가</button>' +
       '</div></section>' +
@@ -86,15 +92,22 @@
     const s = Store.subject(id);
     if (!s) return go("#/");
     setTop(s.name, "#/", { label: "편집", run: () => subjectSheet(s) });
-    const all = Store.tipsOf(s.id);
-    const cur = lastSection[s.id] || "전체";
+    const hasParts = s.parts && s.parts.length;
+    const part = hasParts ? (s.parts.indexOf(lastPart[s.id]) !== -1 ? lastPart[s.id] : s.parts[0]) : "";
+    const all = Store.tipsOf(s.id, hasParts ? part : undefined);
+    const key = secKey(s.id, part);
+    const cur = lastSection[key] && (lastSection[key] === "전체" || s.sections.indexOf(lastSection[key]) !== -1) ? lastSection[key] : "전체";
     const shown = cur === "전체" ? all : all.filter(t => t.section === cur);
-    setFab(() => tipSheet({ subjectId: s.id, section: cur === "전체" ? s.sections[0] : cur }));
+    setFab(() => tipSheet({ subjectId: s.id, part, section: cur === "전체" ? s.sections[0] : cur }));
 
     const count = (sec) => all.filter(t => t.section === sec).length;
     app.innerHTML =
       '<h1 class="large-title" style="color:' + esc(s.color) + '">' + esc(s.name) + '</h1>' +
-      '<p class="subtitle">팁 ' + all.length + '개</p>' +
+      '<p class="subtitle">' + (hasParts ? esc(part) + " " : "") + '팁 ' + all.length + '개</p>' +
+      (hasParts ? '<div class="segment" role="group" aria-label="내신 / 모의고사">' +
+        s.parts.map(p => '<button data-part="' + esc(p) + '" aria-pressed="' + (p === part) + '">' + esc(p) +
+          ' <span class="n">' + Store.tipsOf(s.id, p).length + '</span></button>').join("") +
+      '</div>' : "") +
       '<div class="tabs" role="group" aria-label="칸 고르기">' +
         ["전체"].concat(s.sections).map(sec =>
           '<button class="tab" data-sec="' + esc(sec) + '" aria-pressed="' + (sec === cur) + '">' + esc(sec) +
@@ -105,7 +118,8 @@
         ? '<div class="tips">' + shown.map(t => tipCard(t, false)).join("") + '</div>'
         : '<div class="empty"><strong>아직 비어 있어요</strong>오른쪽 아래 <b>+ 새 팁</b>을 눌러 첫 팁을 쌓아 보세요.</div>');
 
-    app.querySelectorAll(".tab").forEach(b => b.onclick = () => { lastSection[s.id] = b.dataset.sec; subjectView(id); });
+    app.querySelectorAll(".tab").forEach(b => b.onclick = () => { lastSection[key] = b.dataset.sec; subjectView(id); });
+    app.querySelectorAll(".segment button").forEach(b => b.onclick = () => { lastPart[s.id] = b.dataset.part; subjectView(id); });
   }
 
   // =========================================================
@@ -119,7 +133,8 @@
     setFab(null);
     app.innerHTML =
       '<article class="detail">' +
-        '<div class="row"><span class="sec" style="color:var(--accent);font-weight:600">' + esc(t.section) + '</span>' +
+        '<div class="row">' + (Store.partOf(t) ? '<span class="part-tag">' + esc(Store.partOf(t)) + '</span>' : "") +
+        '<span class="sec" style="color:var(--accent);font-weight:600">' + esc(t.section) + '</span>' +
         (t.example ? '<span class="ex-tag">예시</span>' : "") + '</div>' +
         '<h1>' + esc(t.title) + '</h1>' +
         '<p class="body">' + esc(t.body) + '</p>' +
@@ -232,8 +247,13 @@
     const subjectId = t ? t.subjectId : opts.subjectId;
     const s = Store.subject(subjectId);
     const section = t ? t.section : opts.section;
+    const hasParts = s.parts && s.parts.length;
+    let part = hasParts ? (t ? Store.partOf(t) : (opts.part || s.parts[0])) : "";
     sheetForm.innerHTML =
       '<div class="sheet-head"><button type="button" data-close>취소</button><h2>' + (t ? "팁 수정" : "새 팁") + '</h2><button type="submit" class="save">저장</button></div>' +
+      (hasParts ? '<div class="field"><span class="label">파트</span><div class="segment" id="f-part">' +
+        s.parts.map(p => '<button type="button" data-part="' + esc(p) + '" aria-pressed="' + (p === part) + '">' + esc(p) + '</button>').join("") +
+      '</div></div>' : "") +
       '<div class="field"><label for="f-title">제목</label><input type="text" id="f-title" maxlength="60" placeholder="예: 서술형은 교과서 문장 그대로 쓰기" value="' + esc(t ? t.title : "") + '"></div>' +
       '<div class="field"><label for="f-sec">칸</label><select id="f-sec">' +
         s.sections.map(x => '<option' + (x === section ? " selected" : "") + '>' + esc(x) + '</option>').join("") +
@@ -243,6 +263,10 @@
       '<div class="field"><label for="f-from">출처 (안 써도 돼요)</label><input type="text" id="f-from" maxlength="30" placeholder="예: 담임 선생님, 내 오답, 공부 유튜브" value="' + esc(t ? t.from : "") + '"></div>' +
       '<label class="check"><input type="checkbox" id="f-star"' + (t && t.star ? " checked" : "") + '> ★ 중요 팁으로 표시</label>';
 
+    sheetForm.querySelectorAll("#f-part button").forEach(b => b.onclick = () => {
+      part = b.dataset.part;
+      sheetForm.querySelectorAll("#f-part button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    });
     $("f-sec").onchange = () => { const isNew = $("f-sec").value === "__new"; $("f-newsec").hidden = !isNew; if (isNew) $("f-newsec").focus(); };
     sheetForm.onsubmit = (e) => {
       e.preventDefault();
@@ -254,9 +278,14 @@
         if (!sec) { toast("새 칸 이름을 적어 주세요"); $("f-newsec").focus(); return; }
         Store.addSection(subjectId, sec);
       }
-      const fields = { title, section: sec, body: $("f-body").value.trim(), from: $("f-from").value.trim(), star: $("f-star").checked };
+      const fields = { title, part, section: sec, body: $("f-body").value.trim(), from: $("f-from").value.trim(), star: $("f-star").checked };
       if (t) { Store.updateTip(t.id, fields); toast("수정했어요"); closeSheet(); route(); }
-      else { Store.addTip(Object.assign({ subjectId }, fields)); lastSection[subjectId] = sec; toast("팁을 쌓았어요!"); closeSheet(); route(); }
+      else {
+        Store.addTip(Object.assign({ subjectId }, fields));
+        if (part) lastPart[subjectId] = part;
+        lastSection[secKey(subjectId, part)] = sec;
+        toast("팁을 쌓았어요!"); closeSheet(); route();
+      }
     };
     openSheet();
     setTimeout(() => $("f-title").focus(), 50);
@@ -273,6 +302,7 @@
       '<div class="field"><span class="label">색</span><div class="colors" id="f-colors">' +
         Store.COLORS.map(c => '<button type="button" class="color" style="--c:' + c + '" data-c="' + c + '" aria-label="색 ' + c + '" aria-pressed="' + (c === color) + '"></button>').join("") +
       '</div></div>' +
+      '<label class="check"><input type="checkbox" id="f-split"' + (s && s.parts && s.parts.length ? " checked" : "") + '> 내신 / 모의고사로 나누기</label>' +
       (s ? '<div class="field"><span class="label">칸</span><p class="note" style="margin:0">' + s.sections.map(esc).join(" · ") + '<br>새 칸은 팁을 쓸 때 ‘+ 새 칸 만들기’로 추가할 수 있어요.</p></div>' +
            '<button type="button" class="btn-danger" id="f-del">이 과목 삭제 (팁도 모두 지워져요)</button>' : "");
 
@@ -287,8 +317,9 @@
       e.preventDefault();
       const name = $("f-name").value.trim();
       if (!name) { toast("과목 이름을 적어 주세요"); $("f-name").focus(); return; }
-      if (s) { Store.updateSubject(s.id, { name, color }); closeSheet(); route(); }
-      else { const n = Store.addSubject(name, color); closeSheet(); go("#/s/" + n.id); }
+      const split = $("f-split").checked;
+      if (s) { Store.updateSubject(s.id, { name, color, parts: split ? Store.EXAM_PARTS.slice() : [] }); closeSheet(); route(); }
+      else { const n = Store.addSubject(name, color, split); closeSheet(); go("#/s/" + n.id); }
     };
     openSheet();
   }

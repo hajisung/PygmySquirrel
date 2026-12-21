@@ -117,6 +117,16 @@ button { cursor: pointer; }
 .cell.danger { color: var(--danger); }
 .cell.accent { color: var(--accent); }
 
+/* ---------- 파트 고르기 (내신 / 모의고사) — 아이폰 분할 버튼 모양 ---------- */
+.segment { display: flex; background: var(--line); border-radius: 10px; padding: 3px; gap: 3px; }
+.segment button {
+  flex: 1; border: 0; background: transparent; border-radius: 8px; padding: 8px 6px;
+  font-size: 15px; font-weight: 600; color: var(--muted);
+}
+.segment button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+.segment .n { font-weight: 400; opacity: 0.7; font-variant-numeric: tabular-nums; }
+.part-tag { background: var(--line); color: var(--ink); border-radius: 4px; padding: 0 6px; font-size: 11px; font-weight: 600; }
+
 /* ---------- 칸(섹션) 고르기 ---------- */
 .tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; margin: 0 -16px; padding-inline: 16px; }
 .tabs::-webkit-scrollbar { display: none; }
