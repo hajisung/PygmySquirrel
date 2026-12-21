@@ -7,9 +7,10 @@
      #/search      검색
      #/starred     ⭐ 중요 팁
      #/settings    설정 · 백업
+     #/import      한꺼번에 넣기 (Claude가 정리한 글 붙여 넣기)
    ========================================================= */
 (function () {
-  const APP_VERSION = "1.1.0";
+  const APP_VERSION = "1.2.0";
   const $ = (id) => document.getElementById(id);
   const app = $("app"), sheet = $("sheet"), sheetForm = $("sheetForm");
 
@@ -33,7 +34,10 @@
     a.hidden = !action;
     if (action) { a.textContent = action.label; a.onclick = action.run; }
   }
-  function setFab(run) { $("fab").hidden = !run; $("fab").onclick = run || null; }
+  function setFab(run, label) {
+    $("fab").hidden = !run; $("fab").onclick = run || null;
+    $("fab").textContent = label || "+ 새 팁";
+  }
   function go(hash) { location.hash = hash; }
 
   // ---------- 팁 카드 한 장 ----------
@@ -59,7 +63,7 @@
   // =========================================================
   function homeView() {
     setTop("", null, null);
-    setFab(null);
+    setFab(() => quickSheet(), "+ 빠른 팁");
     const subs = Store.subjects();
     const starCount = Store.starred().length;
     app.innerHTML =
@@ -68,6 +72,7 @@
       '<button class="searchbox" id="goSearch">🔍 <span>모든 팁 검색</span></button>' +
       '<div class="group">' +
         '<a class="cell" href="#/starred"><span class="star">★</span><span class="grow">중요 팁 모아 보기</span><span class="badge">' + starCount + '</span><span class="chev">›</span></a>' +
+        '<a class="cell" href="#/import"><span>📥</span><span class="grow">한꺼번에 넣기<br><small class="hint">사진·파일을 Claude로 정리해서 넣기</small></span><span class="chev">›</span></a>' +
       '</div>' +
       '<section><p class="section-label">과목</p><div class="subject-grid">' +
         subs.map(s => {
@@ -324,6 +329,199 @@
     openSheet();
   }
 
+  // =========================================================
+  // 넣을 곳 고르기 (과목 / 파트 / 칸) — 빠른 팁과 한꺼번에 넣기에서 같이 쓴다
+  // =========================================================
+  function placeHTML(p) {
+    const s = Store.subject(p.subjectId) || Store.subjects()[0];
+    const opt = (v, label, on) => '<option value="' + esc(v) + '"' + (on ? " selected" : "") + '>' + esc(label) + '</option>';
+    return '<div class="place">' +
+      '<select class="pl-sub" aria-label="과목">' + Store.subjects().map(x => opt(x.id, x.name, x.id === s.id)).join("") + '</select>' +
+      (s.parts && s.parts.length ? '<select class="pl-part" aria-label="파트">' + s.parts.map(x => opt(x, x, x === p.part)).join("") + '</select>' : "") +
+      '<select class="pl-sec" aria-label="칸">' + s.sections.map(x => opt(x, x, x === p.section)).join("") + '</select>' +
+    '</div>';
+  }
+  function readPlace(el) {
+    const s = Store.subject(el.querySelector(".pl-sub").value);
+    const pe = el.querySelector(".pl-part"), se = el.querySelector(".pl-sec");
+    const part = s.parts && s.parts.length ? (pe && s.parts.indexOf(pe.value) !== -1 ? pe.value : s.parts[0]) : "";
+    const section = se && s.sections.indexOf(se.value) !== -1 ? se.value : s.sections[0];
+    return { subjectId: s.id, part, section };
+  }
+  // 과목을 바꾸면 그 과목의 파트·칸으로 다시 그린다
+  function wirePlace(wrap, onManual) {
+    wrap.addEventListener("change", (e) => {
+      const el = e.target.closest(".place"); if (!el) return;
+      if (e.target.classList.contains("pl-sub")) el.outerHTML = placeHTML(readPlace(el));
+      if (onManual) onManual();
+    });
+  }
+  function placeName(p) {
+    const s = Store.subject(p.subjectId);
+    return (s ? s.name : "") + (p.part ? " " + p.part : "") + " · " + p.section;
+  }
+
+  // =========================================================
+  // 입력 창: 빠른 팁 (글을 쓰면 과목이 자동으로 골라짐)
+  // =========================================================
+  function quickSheet() {
+    let manual = false;
+    const first = Store.subjects()[0];
+    sheetForm.innerHTML =
+      '<div class="sheet-head"><button type="button" data-close>취소</button><h2>빠른 팁</h2><button type="submit" class="save">저장</button></div>' +
+      '<div class="field"><label for="q-text">팁 내용 (첫 줄은 제목이 돼요)</label>' +
+        '<textarea id="q-text" maxlength="2000" placeholder="예: 비문학은 문단마다 핵심 한 줄 적기&#10;지문 옆에 요약을 쓰면서 읽으면 다시 찾는 시간이 줄어든다."></textarea></div>' +
+      '<div class="field"><span class="label">넣을 곳 <span class="auto" id="q-auto">글을 쓰면 자동으로 골라요</span></span>' +
+        '<div id="q-place">' + placeHTML({ subjectId: first.id, part: (first.parts || [])[0] || "", section: first.sections[0] }) + '</div></div>' +
+      '<div class="field"><label for="q-from">출처 (안 써도 돼요)</label><input type="text" id="q-from" maxlength="30" placeholder="예: 담임 선생님, 내 오답"></div>' +
+      '<label class="check"><input type="checkbox" id="q-star"> ★ 중요 팁으로 표시</label>';
+
+    wirePlace($("q-place"), () => { manual = true; $("q-auto").textContent = "직접 골랐어요"; $("q-auto").className = "auto"; });
+    $("q-text").addEventListener("input", () => {
+      if (manual) return;
+      const txt = $("q-text").value;
+      if (!txt.trim()) return;
+      const r = Classifier.classify(txt, Store.subjects());
+      $("q-place").innerHTML = placeHTML(r);
+      $("q-auto").textContent = r.sure ? "자동으로 골랐어요 ✓" : "과목을 골라 주세요";
+      $("q-auto").className = r.sure ? "auto ok" : "auto warn";
+    });
+    sheetForm.onsubmit = (e) => {
+      e.preventDefault();
+      const lines = $("q-text").value.trim().split("\n");
+      let title = lines[0].trim(), body = lines.slice(1).join("\n").trim();
+      if (!title) { toast("팁 내용을 적어 주세요"); $("q-text").focus(); return; }
+      if (title.length > 60) { body = title + (body ? "\n" + body : ""); title = title.slice(0, 40) + "…"; }
+      const p = readPlace($("q-place").querySelector(".place"));
+      Store.addTip(Object.assign({}, p, { title, body, from: $("q-from").value.trim(), star: $("q-star").checked }));
+      toast(placeName(p) + "에 넣었어요");
+      closeSheet(); route();
+    };
+    openSheet();
+    setTimeout(() => $("q-text").focus(), 50);
+  }
+
+  // =========================================================
+  // 화면 7. 한꺼번에 넣기 (Claude가 정리한 글 붙여 넣기)
+  // =========================================================
+  let importDraft = "";
+  let importItems = null;   // 정리해 본 결과 (확인 화면에서 씀)
+
+  function buildPrompt() {
+    const subs = Store.subjects();
+    const parted = subs.filter(s => s.parts && s.parts.length).map(s => s.name);
+    const lines = [
+      "내가 보낸 사진(또는 파일)에서 공부에 도움이 되는 꿀팁을 뽑아서, 내 공부 매뉴얼 앱에 넣을 수 있게 정리해 줘.",
+      "",
+      "규칙",
+      "- 팁 하나마다 아래 모양 그대로 쓰고, 팁과 팁 사이에는 --- 한 줄을 넣어 줘.",
+      "- 과목은 이 중에서 하나: " + subs.map(s => s.name).join(", ")
+    ];
+    if (parted.length) lines.push("- " + parted.join(", ") + "는 파트도 써 줘: 내신 또는 모의고사");
+    lines.push(
+      "- 칸은 이 중에서 하나: " + Store.DEFAULT_SECTIONS.join(", "),
+      "- 제목은 한 줄로 짧게, 내용은 고등학생이 이해하기 쉬운 말로 2~4줄로 써 줘.",
+      "- 사진이나 파일에 있는 내용만 쓰고, 없는 내용은 지어내지 마.",
+      "- 앞뒤 인사나 설명 없이 팁만 써 줘.",
+      "",
+      "모양",
+      "과목: 국어",
+      "파트: 모의고사",
+      "칸: 공부법",
+      "제목: 비문학은 문단마다 핵심 한 줄 적기",
+      "내용: 지문 옆에 문단 요약을 짧게 쓰면서 읽으면 다시 찾는 시간이 줄어든다.",
+      "출처: 국어 선생님 프린트",
+      "---"
+    );
+    return lines.join("\n");
+  }
+
+  function importView() {
+    setTop("한꺼번에 넣기", "#/", null);
+    setFab(null);
+    if (importItems) return importPreview();
+    const prompt = buildPrompt();
+    app.innerHTML =
+      '<h1 class="large-title">한꺼번에 넣기</h1>' +
+      '<p class="subtitle">사진이나 파일 속 꿀팁을 Claude가 정리해 주면, 붙여 넣기만 하면 알아서 나눠 넣어요</p>' +
+      '<ol class="steps">' +
+        '<li><b>부탁 문장 복사하기</b>' +
+          '<button type="button" class="pill" id="copyPrompt">부탁 문장 복사</button>' +
+          '<details id="promptBox"><summary>부탁 문장 보기</summary><textarea readonly id="promptText">' + esc(prompt) + '</textarea></details></li>' +
+        '<li><b>Claude 앱에서 보내기</b><span>사진이나 파일을 올리고, 복사한 부탁 문장을 붙여 넣어 보내요.</span></li>' +
+        '<li><b>Claude 답을 복사해서 아래에 붙여 넣기</b><span>답 아래의 복사 버튼을 누르면 편해요.</span></li>' +
+      '</ol>' +
+      '<div class="field"><label for="pasteBox">붙여 넣을 곳</label>' +
+        '<textarea id="pasteBox" class="paste" placeholder="여기에 붙여 넣기&#10;&#10;과목: 국어&#10;파트: 모의고사&#10;칸: 공부법&#10;제목: …&#10;내용: …&#10;---">' + esc(importDraft) + '</textarea></div>' +
+      '<label class="text-btn" for="txtFile">또는 글 파일(.txt) 불러오기</label>' +
+      '<input type="file" id="txtFile" accept=".txt,.md,text/plain" hidden>' +
+      '<button type="button" class="primary-btn" id="parseBtn">정리해 보기</button>' +
+      '<p class="note">모양 없이 쓴 메모를 붙여 넣어도 돼요. 빈 줄로 나뉜 덩어리마다 팁 하나로 만들고, 과목은 단어를 보고 자동으로 골라요.</p>';
+
+    $("copyPrompt").onclick = () => {
+      const fallback = () => { $("promptBox").open = true; $("promptText").select(); toast("글을 길게 눌러 복사해 주세요"); };
+      try {
+        navigator.clipboard.writeText(prompt).then(() => toast("복사했어요! Claude 앱에 붙여 넣으세요"), fallback);
+      } catch (e) { fallback(); }
+    };
+    $("pasteBox").addEventListener("input", () => { importDraft = $("pasteBox").value; });
+    $("txtFile").onchange = (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => { importDraft = String(r.result); $("pasteBox").value = importDraft; toast("파일을 불러왔어요"); };
+      r.readAsText(f);
+    };
+    $("parseBtn").onclick = () => {
+      importDraft = $("pasteBox").value;
+      const items = Classifier.parse(importDraft);
+      if (!items.length) { toast("넣을 팁을 찾지 못했어요. Claude 답을 그대로 붙여 넣어 주세요"); return; }
+      const subs = Store.subjects();
+      importItems = items.map(it => Object.assign({}, it, { place: Classifier.place(it, subs) }));
+      importView();
+      window.scrollTo(0, 0);
+    };
+  }
+
+  function importPreview() {
+    const n = importItems.length;
+    const unsure = importItems.filter(it => !it.place.sure).length;
+    app.innerHTML =
+      '<h1 class="large-title">확인하고 넣기</h1>' +
+      '<p class="subtitle">팁 ' + n + '개' + (unsure ? ' · ' + unsure + '개는 과목을 확인해 주세요' : ' · 넣을 곳을 자동으로 골랐어요') + '</p>' +
+      '<div class="tips" id="imp">' + importItems.map((it, i) =>
+        '<div class="imp-item" data-i="' + i + '">' +
+          '<div class="imp-top">' + (it.place.sure ? '<span class="auto ok">자동 분류 ✓</span>' : '<span class="auto warn">과목 확인 필요</span>') +
+            '<button type="button" class="imp-x">빼기</button></div>' +
+          placeHTML(it.place) +
+          '<p class="title">' + esc(it.title) + '</p>' +
+          (it.body ? '<p class="imp-body">' + esc(it.body) + '</p>' : "") +
+          (it.from ? '<p class="imp-from">출처: ' + esc(it.from) + '</p>' : "") +
+        '</div>').join("") + '</div>' +
+      '<button type="button" class="primary-btn" id="saveAll">' + n + '개 모두 넣기</button>' +
+      '<button type="button" class="text-btn" id="backEdit">붙여 넣은 글 고치기</button>';
+
+    wirePlace($("imp"));
+    const left = () => app.querySelectorAll(".imp-item").length;
+    app.querySelectorAll(".imp-x").forEach(b => b.onclick = () => {
+      b.closest(".imp-item").remove();
+      $("saveAll").textContent = left() + "개 모두 넣기";
+      $("saveAll").disabled = !left();
+    });
+    $("saveAll").onclick = () => {
+      let count = 0;
+      app.querySelectorAll(".imp-item").forEach(el => {
+        const it = importItems[+el.dataset.i];
+        const p = readPlace(el.querySelector(".place"));
+        Store.addTip(Object.assign({}, p, { title: it.title, body: it.body, from: it.from, star: false }));
+        count++;
+      });
+      importItems = null; importDraft = "";
+      toast("팁 " + count + "개를 넣었어요!");
+      go("#/");
+    };
+    $("backEdit").onclick = () => { importItems = null; importView(); };
+  }
+
   // ---------- 입력 창 열고 닫기 ----------
   function openSheet() {
     sheetForm.querySelectorAll("[data-close]").forEach(b => b.onclick = closeSheet);
@@ -363,6 +561,7 @@
     else if (parts[0] === "search") searchView();
     else if (parts[0] === "starred") starredView();
     else if (parts[0] === "settings") settingsView();
+    else if (parts[0] === "import") importView();
     else homeView();
   }
   window.addEventListener("hashchange", () => { closeSheet(); route(); window.scrollTo(0, 0); });

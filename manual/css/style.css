@@ -214,3 +214,41 @@ button { cursor: pointer; }
   max-width: calc(100% - 32px);
 }
 .note { color: var(--muted); font-size: 13px; margin: 6px 4px 0; }
+
+/* ---------- 자동 분류 · 한꺼번에 넣기 ---------- */
+.hint { color: var(--muted); font-size: 12px; }
+.auto { font-weight: 400; color: var(--muted); margin-left: 6px; }
+.auto.ok { color: #1f9d6b; }
+.auto.warn { color: #c47a00; font-weight: 600; }
+.place { display: flex; gap: 6px; flex-wrap: wrap; }
+.place select {
+  flex: 1 1 30%; min-width: 0; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+  border-radius: 10px; padding: 9px 8px; font-size: 16px;
+}
+.steps { margin: 0; padding: 0; list-style: none; counter-reset: step; display: flex; flex-direction: column; gap: 10px; }
+.steps li {
+  counter-increment: step; position: relative; background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 12px 14px 12px 50px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start;
+}
+.steps li::before {
+  content: counter(step); position: absolute; left: 14px; top: 12px; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--accent); color: #fff; font-weight: 700; font-size: 13px; display: grid; place-items: center;
+}
+.steps span { color: var(--muted); font-size: 14px; }
+.steps details { width: 100%; font-size: 14px; color: var(--muted); }
+.steps details textarea {
+  width: 100%; min-height: 200px; margin-top: 6px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--bg); padding: 10px; font-size: 13px; line-height: 1.5;
+}
+.pill { border: 0; background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 7px 14px; font-weight: 700; font-size: 14px; }
+.field textarea.paste { min-height: 180px; font-size: 15px; }
+.primary-btn { border: 0; background: var(--accent); color: #fff; border-radius: 12px; padding: 14px; font-size: 17px; font-weight: 700; width: 100%; }
+.primary-btn:disabled { opacity: 0.4; }
+.text-btn { border: 0; background: none; color: var(--accent); font-size: 15px; padding: 6px; align-self: center; text-align: center; }
+.imp-item { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.imp-top { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+.imp-top .auto { margin-left: 0; }
+.imp-x { border: 0; background: none; color: var(--danger); font-size: 14px; padding: 2px 6px; }
+.imp-item .title { font-weight: 700; margin: 0; }
+.imp-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); font-size: 14px; }
+.imp-from { margin: 0; font-size: 12px; color: var(--muted); }
