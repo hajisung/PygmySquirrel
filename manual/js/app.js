@@ -10,7 +10,7 @@
      #/import      한꺼번에 넣기 (Claude가 정리한 글 붙여 넣기)
    ========================================================= */
 (function () {
-  const APP_VERSION = "1.3.0";
+  const APP_VERSION = "1.3.1";
   const $ = (id) => document.getElementById(id);
   const app = $("app"), sheet = $("sheet"), sheetForm = $("sheetForm");
 
@@ -473,11 +473,13 @@
       '</section>' +
       '<p class="section-label" style="margin-top:4px">' + (aiOn ? "또는 " : "") + 'Claude 앱으로 정리하기 (무료)</p>' +
       '<ol class="steps">' +
-        '<li><b>부탁 문장 복사하기</b>' +
-          '<button type="button" class="pill" id="copyPrompt">부탁 문장 복사</button>' +
+        '<li><b>Claude 열기</b><span>부탁 문장이 복사되고 Claude가 열려요.</span>' +
+          '<a class="pill" id="openClaude" target="_blank" rel="noopener" href="https://claude.ai/new?q=' + encodeURIComponent(prompt) + '">Claude 열기</a> ' +
+          '<button type="button" class="pill" id="copyPrompt">문장만 복사</button>' +
           '<details id="promptBox"><summary>부탁 문장 보기</summary><textarea readonly id="promptText">' + esc(prompt) + '</textarea></details></li>' +
-        '<li><b>Claude 앱에서 보내기</b><span>사진이나 파일을 올리고, 복사한 부탁 문장을 붙여 넣어 보내요.</span></li>' +
-        '<li><b>Claude 답을 복사해서 아래에 붙여 넣기</b><span>답 아래의 복사 버튼을 누르면 편해요.</span></li>' +
+        '<li><b>시험지 올리고 보내기</b><span>입력창 옆 <b>+</b> → 파일(또는 사진)에서 시험지를 고르고 보내요. 부탁 문장이 안 들어가 있으면 입력창을 길게 눌러 붙여 넣어요.</span></li>' +
+        '<li><b>답 복사하고 돌아오기</b><span>Claude 답 아래 복사 버튼을 누르고 여기로 돌아와서 아래 버튼을 눌러요.</span>' +
+          '<button type="button" class="primary-btn" id="clipBtn">📋 붙여 넣고 바로 정리</button></li>' +
       '</ol>' +
       '<div class="field"><label for="pasteBox">붙여 넣을 곳</label>' +
         '<textarea id="pasteBox" class="paste" placeholder="여기에 붙여 넣기&#10;&#10;과목: 국어&#10;파트: 모의고사&#10;칸: 공부법&#10;제목: …&#10;내용: …&#10;---">' + esc(importDraft) + '</textarea></div>' +
@@ -492,6 +494,18 @@
       try {
         navigator.clipboard.writeText(prompt).then(() => toast("복사했어요! Claude 앱에 붙여 넣으세요"), fallback);
       } catch (e) { fallback(); }
+    };
+    $("openClaude").onclick = () => {
+      try { navigator.clipboard.writeText(prompt).catch(() => {}); } catch (e) {}
+    };
+    $("clipBtn").onclick = () => {
+      const manual = () => { $("pasteBox").focus(); toast("아래 칸을 길게 눌러 붙여 넣고 ‘정리해 보기’를 눌러 주세요"); };
+      if (!navigator.clipboard || !navigator.clipboard.readText) return manual();
+      navigator.clipboard.readText().then((t) => {
+        if (!t || !t.trim()) return toast("복사된 글이 없어요. Claude 답의 복사 버튼을 먼저 눌러 주세요");
+        importDraft = t; $("pasteBox").value = t;
+        if (!toPreview(t)) toast("팁 모양을 못 찾았어요. Claude 답을 통째로 복사해 주세요");
+      }, manual);
     };
     $("pasteBox").addEventListener("input", () => { importDraft = $("pasteBox").value; });
     $("txtFile").onchange = (e) => {
